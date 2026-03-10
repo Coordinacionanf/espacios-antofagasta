@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Gestión Espacios F2F — UNICEF Antofagasta</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Outfit:wght@400;600;700;900&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{
+  --bg:#080c14; --s1:#0e1525; --s2:#141c30; --s3:#1a2440;
+  --brd:#1f2d4a; --brd2:#263554;
+  --txt:#dde4f5; --txt2:#8898c0; --txt3:#4a5a84;
+  --acc:#4f8ef7; --acc2:#2563eb;
+  --green:#22c55e; --amber:#f59e0b; --red:#f43f5e;
+  --purple:#a78bfa; --cyan:#22d3ee; --orange:#fb923c; --pink:#ec4899;
+  --c-ACTIVO:#22c55e;           --bg-ACTIVO:#052e16;
+  --c-CALENDARIZACION:#a78bfa;  --bg-CALENDARIZACION:#2e1065;
+  --c-NEGOCIACION:#f59e0b;      --bg-NEGOCIACION:#451a03;
+  --c-ESPERANDO:#22d3ee;        --bg-ESPERANDO:#083344;
+  --c-RECHAZADO:#f43f5e;        --bg-RECHAZADO:#4c0519;
+  --c-SINRESPUESTA:#8898c0;     --bg-SINRESPUESTA:#1a2240;
+  --c-RETOMAR:#fb923c;          --bg-RETOMAR:#431407;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;font-family:'Lato',sans-serif;background:var(--bg);color:var(--txt)}
+
+/* ══ TOPBAR ══════════════════════════════════════════ */
+#topbar{
+  height:48px;background:var(--s1);border-bottom:1px solid var(--brd);
+  display:flex;align-items:center;padding:0 16px;gap:12px;
+  flex-shrink:0;z-index:500;position:relative;
+}
+.logo{font-family:'Outfit',sans-serif;font-weight:900;font-size:15px;letter-spacing:-.3px;margin-right:4px}
+.logo span{color:var(--acc)}
+.tbsep{width:1px;height:24px;background:var(--brd);flex-shrink:0}
+.tbsearch{background:var(--s2);border:1px solid var(--brd);border-radius:6px;padding:5px 11px;color:var(--txt);font-size:12px;font-family:'Lato',sans-serif;outline:none;width:220px}
+.tbsearch:focus{border-color:var(--acc)}
+.tbsearch::placeholder{color:var(--txt3)}
+.tab-row{display:flex;gap:2px;margin-left:4px}
+.tab{padding:5px 14px;border-radius:5px;font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;color:var(--txt2);border:1px solid transparent;transition:all .15s;white-space:nowrap}
+.tab:hover{background:var(--s2);color:var(--txt)}
+.tab.active{background:var(--acc2);color:#fff;border-color:var(--acc)}
+.tbright{margin-left:auto;display:flex;gap:8px;align-items:center}
+.tbbtn{padding:5px 12px;border-radius:5px;font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;border:1px solid var(--brd);background:var(--s2);color:var(--txt2);transition:all .15s}
+.tbbtn:hover{border-color:var(--acc);color:var(--acc)}
+.tbbtn.primary{background:var(--acc2);border-color:var(--acc);color:#fff}
+.tbbtn.primary:hover{background:var(--acc)}
+#filterBar{
+  height:36px;background:var(--s2);border-bottom:1px solid var(--brd);
+  display:flex;align-items:center;padding:0 14px;gap:6px;flex-shrink:0;overflow-x:auto;
+}
+#filterBar::-webkit-scrollbar{height:0}
+.flbl{font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--txt3);margin-right:4px;white-space:nowrap}
+.fchip{padding:3px 10px;border-radius:4px;font-size:10px;font-family:'IBM Plex Mono',monospace;cursor:pointer;border:1px solid transparent;transition:all .12s;white-space:nowrap;user-select:none}
+.fchip:hover{filter:brightness(1.2)}
+.fchip.fsel{outline:1.5px solid rgba(255,255,255,.7);outline-offset:1px}
+.fcount{font-family:'IBM Plex Mono',monospace;font-size:10px;padding:2px 7px;border-radius:10px;background:var(--s3)}
+
+/* ══ MAIN LAYOUT ════════════════════════════════════ */
+#main{display:flex;flex:1;overflow:hidden;height:calc(100vh - 84px)}
+
+/* ══ SIDEBAR ════════════════════════════════════════ */
+#sidebar{width:290px;flex-shrink:0;background:var(--s1);border-right:1px solid var(--brd);display:flex;flex-direction:column;overflow:hidden}
+#sideCount{padding:6px 12px;font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--txt3);border-bottom:1px solid var(--brd);flex-shrink:0}
+#sList{overflow-y:auto;flex:1}
+#sList::-webkit-scrollbar{width:3px}
+#sList::-webkit-scrollbar-thumb{background:var(--brd2)}
+
+.sc{padding:10px 12px;border-bottom:1px solid var(--brd);cursor:pointer;transition:background .1s;border-left:2.5px solid transparent}
+.sc:hover{background:var(--s2)}
+.sc.sel{background:#0d1d3a;border-left-color:var(--acc)}
+.sc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:3px}
+.sc-name{font-size:12px;font-weight:700;line-height:1.3;font-family:'Outfit',sans-serif}
+.sc-badge{flex-shrink:0;padding:2px 6px;border-radius:3px;font-size:9px;font-family:'IBM Plex Mono',monospace;font-weight:600;white-space:nowrap}
+.sc-sub{font-size:10px;color:var(--txt2);margin-bottom:3px}
+.sc-bottom{display:flex;align-items:center;justify-content:space-between}
+.sc-dots{display:flex;gap:2px}
+.sc-dot{width:5px;height:5px;border-radius:50%;background:var(--brd2)}
+.sc-dot.on{background:var(--acc)}
+.sc-type{font-size:9px;font-family:'IBM Plex Mono',monospace;padding:1px 6px;border-radius:3px}
+.type-C{background:#1e3a5f;color:#60a5fa}
+.type-A{background:#14532d;color:#4ade80}
+.type-S{background:#3b0764;color:#c084fc}
+.type-T{background:#422006;color:#fb923c}
+.sc-hasdates{width:6px;height:6px;border-radius:50%;background:var(--green);flex-shrink:0}
+
+/* ══ MAP AREA ═══════════════════════════════════════ */
+#mapWrap{flex:1;position:relative;overflow:hidden}
+#map{width:100%;height:100%}
+
+/* ══ CALENDAR VIEW ══════════════════════════════════ */
+#calView{display:none;flex:1;flex-direction:column;overflow:hidden;background:var(--s1)}
+#calView.show{display:flex}
+#calHeader{padding:14px 20px;border-bottom:1px solid var(--brd);display:flex;align-items:center;gap:12px;flex-shrink:0}
+#calTitle{font-family:'Outfit',sans-serif;font-weight:900;font-size:18px}
+#calNav{display:flex;gap:6px;align-items:center;margin-left:auto}
+.cal-nav-btn{padding:5px 12px;border-radius:5px;border:1px solid var(--brd);background:var(--s2);color:var(--txt);font-size:12px;cursor:pointer;transition:all .12s}
+.cal-nav-btn:hover{border-color:var(--acc);color:var(--acc)}
+#calMonthLabel{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--txt);min-width:130px;text-align:center}
+#calBody{flex:1;overflow-y:auto;padding:16px 20px}
+#calBody::-webkit-scrollbar{width:4px}
+#calBody::-webkit-scrollbar-thumb{background:var(--brd2)}
+.cal-week-row{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px}
+.cal-day-hdr{text-align:center;font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--txt3);padding:4px 0}
+.cal-day{min-height:80px;background:var(--s2);border-radius:6px;border:1px solid var(--brd);padding:6px 7px;position:relative;cursor:default}
+.cal-day.today{border-color:var(--acc);background:#0d1d3a}
+.cal-day.other-month{opacity:.35}
+.cal-day-num{font-size:11px;font-family:'IBM Plex Mono',monospace;color:var(--txt2);margin-bottom:4px}
+.cal-day.today .cal-day-num{color:var(--acc);font-weight:600}
+.cal-event{padding:2px 6px;border-radius:3px;font-size:9px;font-family:'IBM Plex Mono',monospace;margin-bottom:2px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.cal-event:hover{filter:brightness(1.2)}
+
+/* ══ MODAL BACKDROP ════════════════════════════════ */
+#backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;backdrop-filter:blur(3px)}
+#backdrop.show{display:flex;align-items:center;justify-content:center}
+
+/* ══ MODALS ════════════════════════════════════════ */
+.modal{background:var(--s1);border:1px solid var(--brd2);border-radius:12px;width:560px;max-height:88vh;overflow-y:auto;box-shadow:0 24px 80px rgba(0,0,0,.7)}
+.modal::-webkit-scrollbar{width:4px}
+.modal::-webkit-scrollbar-thumb{background:var(--brd2)}
+.mhead{padding:18px 20px 14px;border-bottom:1px solid var(--brd);display:flex;align-items:flex-start;justify-content:space-between;gap:10px;position:sticky;top:0;background:var(--s1);z-index:5}
+.mtitle{font-family:'Outfit',sans-serif;font-weight:900;font-size:17px;line-height:1.2}
+.mclose{background:none;border:none;color:var(--txt2);font-size:18px;cursor:pointer;padding:2px 6px;border-radius:4px;transition:color .1s;flex-shrink:0;margin-top:-2px}
+.mclose:hover{color:var(--txt)}
+.mbody{padding:16px 20px}
+.mrow{margin-bottom:14px}
+.mlbl{font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--txt2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+.minput{width:100%;background:var(--s2);border:1px solid var(--brd2);border-radius:7px;padding:8px 12px;color:var(--txt);font-size:13px;font-family:'Lato',sans-serif;outline:none;transition:border-color .15s}
+.minput:focus{border-color:var(--acc)}
+.minput::placeholder{color:var(--txt3)}
+select.minput{cursor:pointer}
+.minput-2col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mtext{width:100%;background:var(--s2);border:1px solid var(--brd2);border-radius:7px;padding:8px 12px;color:var(--txt);font-size:13px;font-family:'Lato',sans-serif;outline:none;resize:vertical;min-height:70px;transition:border-color .15s}
+.mtext:focus{border-color:var(--acc)}
+.mfooter{padding:12px 20px;border-top:1px solid var(--brd);display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--s1)}
+.mbtn{padding:8px 18px;border-radius:7px;font-size:12px;font-family:'IBM Plex Mono',monospace;cursor:pointer;border:1px solid var(--brd2);background:var(--s2);color:var(--txt);transition:all .12s;font-weight:500}
+.mbtn:hover{border-color:var(--acc);color:var(--acc)}
+.mbtn.primary{background:var(--acc2);border-color:var(--acc);color:#fff}
+.mbtn.primary:hover{background:var(--acc)}
+.mbtn.danger{background:#4c0519;border-color:var(--red);color:var(--red)}
+.mbtn.danger:hover{background:var(--red);color:#fff}
+
+/* status grid in modal */
+.st-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.st-opt{padding:7px 4px;border-radius:5px;border:1px solid transparent;font-size:10px;font-family:'IBM Plex Mono',monospace;cursor:pointer;text-align:center;transition:all .12s;font-weight:600}
+.st-opt:hover{filter:brightness(1.25)}
+.st-opt.sel-st{outline:1.5px solid #fff;outline-offset:1px}
+
+/* ranges list */
+.range-item{background:var(--s2);border:1px solid var(--brd2);border-radius:7px;padding:10px 12px;margin-bottom:8px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.ri-info{flex:1}
+.ri-dates{font-size:12px;font-family:'IBM Plex Mono',monospace;color:var(--acc);margin-bottom:3px}
+.ri-note{font-size:11px;color:var(--txt2)}
+.ri-socios{font-size:11px}
+.ri-socios span{font-family:'IBM Plex Mono',monospace;color:var(--green)}
+.ri-del{background:none;border:none;color:var(--txt3);cursor:pointer;font-size:14px;padding:2px;border-radius:3px;transition:color .1s;flex-shrink:0;margin-top:2px}
+.ri-del:hover{color:var(--red)}
+.add-range-form{background:var(--s3);border:1px solid var(--brd2);border-radius:8px;padding:14px}
+.arr{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.no-ranges{font-size:12px;color:var(--txt3);font-family:'IBM Plex Mono',monospace;padding:10px 0}
+.divider{height:1px;background:var(--brd);margin:14px 0}
+.section-title{font-size:11px;font-family:'IBM Plex Mono',monospace;color:var(--txt2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.section-title::after{content:'';flex:1;height:1px;background:var(--brd)}
+
+/* range colors on calendar */
+.range-bar{height:4px;border-radius:2px;margin-top:4px}
+
+/* density visual */
+.dens-row{display:flex;gap:4px;align-items:center}
+.dens-seg{height:7px;border-radius:3px;flex:1;background:var(--brd2)}
+.dens-seg.on{background:var(--acc)}
+
+/* contact card */
+.cc{background:var(--s2);border:1px solid var(--brd2);border-radius:7px;padding:10px 12px;margin-bottom:8px}
+.cc-role{font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--txt3);margin-bottom:2px}
+.cc-name{font-size:13px;font-weight:700;margin-bottom:4px;font-family:'Outfit',sans-serif}
+.cc-line{font-size:11px;color:var(--acc);font-family:'IBM Plex Mono',monospace;margin-bottom:2px}
+.cc-note{font-size:10px;color:var(--txt2);margin-top:4px;font-style:italic;line-height:1.4}
+
+/* leaflet */
+.leaflet-popup-content-wrapper{background:var(--s1)!important;color:var(--txt)!important;border:1px solid var(--brd2)!important;border-radius:10px!important;box-shadow:0 16px 48px rgba(0,0,0,.8)!important;padding:0!important}
+.leaflet-popup-tip{background:var(--s1)!important}
+.leaflet-popup-content{margin:0!important;padding:0!important;font-family:'Lato',sans-serif!important}
+.lpu{padding:14px 16px;min-width:240px}
+.lpu-name{font-family:'Outfit',sans-serif;font-weight:900;font-size:14px;margin-bottom:4px}
+.lpu-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.lpu-tag{padding:2px 7px;border-radius:3px;font-size:9px;font-family:'IBM Plex Mono',monospace}
+.lpu-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px}
+.lpu-cell{background:var(--s2);border-radius:5px;padding:6px 8px}
+.lpu-cl{font-size:9px;font-family:'IBM Plex Mono',monospace;color:var(--txt3);text-transform:uppercase;margin-bottom:1px}
+.lpu-cv{font-size:11px;line-height:1.3}
+.lpu-btn{display:block;width:100%;padding:7px;background:var(--acc2);border:none;border-radius:6px;color:#fff;font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;text-align:center;transition:all .12s;font-weight:600;margin-bottom:4px}
+.lpu-btn:hover{background:var(--acc)}
+.lpu-btn.sec{background:var(--s2);border:1px solid var(--brd2);color:var(--txt2)}
+.lpu-btn.sec:hover{border-color:var(--acc);color:var(--acc)}
+.lpu-ranges{margin-bottom:8px}
+.lpu-range-row{padding:3px 0;font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--txt2);border-bottom:1px solid var(--brd);display:flex;justify-content:space-between}
+.lpu-range-row:last-child{border-bottom:none}
+
+/* toast */
+#toast{position:fixed;bottom:24px;right:24px;background:var(--s3);border:1px solid var(--brd2);border-radius:8px;padding:10px 16px;font-size:12px;font-family:'IBM Plex Mono',monospace;z-index:9999;opacity:0;transform:translateY(10px);transition:all .2s;pointer-events:none}
+#toast.show{opacity:1;transform:translateY(0)}
+
+/* empty state */
+.empty-state{padding:40px 20px;text-align:center;color:var(--txt3);font-size:12px;font-family:'IBM Plex Mono',monospace}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="logo">F2F<span>·</span>ANF</div>
+  <div class="tbsep"></div>
+  <input class="tbsearch" id="srch" placeholder="Buscar espacio, zona, tipo..." oninput="renderSidebar()">
+  <div class="tab-row">
+    <div class="tab active" id="tab-map" onclick="switchView('map')">🗺 Mapa</div>
+    <div class="tab" id="tab-cal" onclick="switchView('cal')">📅 Calendario</div>
+  </div>
+  <div class="tbright">
+    <button class="tbbtn primary" onclick="openAddSpace()">+ Espacio</button>
+    <button class="tbbtn" onclick="exportCSV()">↓ CSV</button>
+  </div>
+</div>
+
+<!-- FILTER BAR -->
+<div id="filterBar">
+  <span class="flbl">ESTADO:</span>
+  <span class="fchip fsel" data-f="ALL" onclick="setFilter('ALL')" style="background:#1a2240;color:#8898c0">TODOS <span id="fc-ALL" class="fcount"></span></span>
+  <span class="fchip" data-f="ACTIVO" onclick="setFilter('ACTIVO')" style="background:#052e16;color:#22c55e">ACTIVO <span id="fc-ACTIVO" class="fcount"></span></span>
+  <span class="fchip" data-f="CALENDARIZACION" onclick="setFilter('CALENDARIZACION')" style="background:#2e1065;color:#a78bfa">CALEND. <span id="fc-CALENDARIZACION" class="fcount"></span></span>
+  <span class="fchip" data-f="NEGOCIACION" onclick="setFilter('NEGOCIACION')" style="background:#451a03;color:#f59e0b">NEGOC. <span id="fc-NEGOCIACION" class="fcount"></span></span>
+  <span class="fchip" data-f="ESPERANDO" onclick="setFilter('ESPERANDO')" style="background:#083344;color:#22d3ee">ESPERANDO <span id="fc-ESPERANDO" class="fcount"></span></span>
+  <span class="fchip" data-f="RECHAZADO" onclick="setFilter('RECHAZADO')" style="background:#4c0519;color:#f43f5e">RECHAZADO <span id="fc-RECHAZADO" class="fcount"></span></span>
+  <span class="fchip" data-f="SINRESPUESTA" onclick="setFilter('SINRESPUESTA')" style="background:#1a2240;color:#8898c0">SIN RESP. <span id="fc-SINRESPUESTA" class="fcount"></span></span>
+  <span class="fchip" data-f="RETOMAR" onclick="setFilter('RETOMAR')" style="background:#431407;color:#fb923c">RETOMAR <span id="fc-RETOMAR" class="fcount"></span></span>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+  <div id="sidebar">
+    <div id="sideCount"></div>
+    <div id="sList"></div>
+  </div>
+  <div id="mapWrap"><div id="map"></div></div>
+  <div id="calView">
+    <div id="calHeader">
+      <div id="calTitle">📅 Calendario de Espacios</div>
+      <div id="calNav">
+        <button class="cal-nav-btn" onclick="calPrev()">◀</button>
+        <div id="calMonthLabel"></div>
+        <button class="cal-nav-btn" onclick="calNext()">▶</button>
+      </div>
+    </div>
+    <div id="calBody"></div>
+  </div>
+</div>
+
+<!-- BACKDROP -->
+<div id="backdrop" onclick="handleBackdropClick(event)">
+  <!-- SPACE DETAIL MODAL -->
+  <div class="modal" id="spaceModal" onclick="e=>e.stopPropagation()" style="display:none">
+    <div class="mhead">
+      <div class="mtitle" id="smTitle"></div>
+      <button class="mclose" onclick="closeModal('spaceModal')">✕</button>
+    </div>
+    <div class="mbody" id="smBody"></div>
+  </div>
+
+  <!-- ADD/EDIT SPACE MODAL -->
+  <div class="modal" id="editModal" onclick="e=>e.stopPropagation()" style="display:none">
+    <div class="mhead">
+      <div class="mtitle" id="emTitle">Nuevo Espacio</div>
+      <button class="mclose" onclick="closeModal('editModal')">✕</button>
+    </div>
+    <div class="mbody">
+      <div class="mrow">
+        <div class="mlbl">Nombre del espacio *</div>
+        <input class="minput" id="em-name" placeholder="Ej: Mall Plaza Antofagasta">
+      </div>
+      <div class="mrow minput-2col">
+        <div>
+          <div class="mlbl">Tipo de espacio</div>
+          <select class="minput" id="em-tipo">
+            <option value="Cerrado">🏢 Cerrado (mall, tienda)</option>
+            <option value="Abierto">🌿 Abierto (plaza, calle)</option>
+            <option value="Servicio">🏛 Servicio público</option>
+            <option value="Tránsito">✈ Tránsito (terminal)</option>
+          </select>
+        </div>
+        <div>
+          <div class="mlbl">Zona</div>
+          <input class="minput" id="em-zona" placeholder="Ej: Centro, Sur, Norte">
+        </div>
+      </div>
+      <div class="mrow">
+        <div class="mlbl">Dirección</div>
+        <input class="minput" id="em-dir" placeholder="Ej: Arturo Prat 530, Antofagasta">
+      </div>
+      <div class="mrow minput-2col">
+        <div>
+          <div class="mlbl">Latitud *</div>
+          <input class="minput" id="em-lat" type="number" step="0.0001" placeholder="-23.65...">
+        </div>
+        <div>
+          <div class="mlbl">Longitud *</div>
+          <input class="minput" id="em-lng" type="number" step="0.0001" placeholder="-70.39...">
+        </div>
+      </div>
+      <div class="mrow">
+        <div class="mlbl">⚡ Click en el mapa para capturar coordenadas automáticamente</div>
+        <div style="font-size:11px;color:var(--txt3);font-family:'IBM Plex Mono',monospace" id="coordHint">Cierra este modal, haz click en el mapa y usa "+ Espacio" de nuevo.</div>
+      </div>
+      <div class="mrow">
+        <div class="mlbl">Horario</div>
+        <input class="minput" id="em-hora" placeholder="Ej: Lun-Dom 10:00-21:00">
+      </div>
+      <div class="mrow minput-2col">
+        <div>
+          <div class="mlbl">Flujo (1-5)</div>
+          <select class="minput" id="em-flujo">
+            <option value="1">1 — Muy bajo</option>
+            <option value="2">2 — Bajo</option>
+            <option value="3" selected>3 — Medio</option>
+            <option value="4">4 — Alto</option>
+            <option value="5">5 — Muy alto</option>
+          </select>
+        </div>
+        <div>
+          <div class="mlbl">Prioridad</div>
+          <select class="minput" id="em-prio">
+            <option value="ALTA">🔴 Alta</option>
+            <option value="MEDIA-ALTA">🟠 Media-Alta</option>
+            <option value="MEDIA" selected>🟡 Media</option>
+            <option value="BAJA">⚪ Baja</option>
+          </select>
+        </div>
+      </div>
+      <div class="mrow">
+        <div class="mlbl">Perfil del donante</div>
+        <input class="minput" id="em-perfil" placeholder="Ej: ABC1-C2, familias, ejecutivos">
+      </div>
+      <div class="mrow">
+        <div class="mlbl">Contacto principal (nombre / teléfono / email)</div>
+        <input class="minput" id="em-tel" placeholder="Ej: Juan García — (55) 263 8000 — jgarcia@mall.cl">
+      </div>
+      <div class="mrow">
+        <div class="mlbl">Estrategia operativa</div>
+        <textarea class="mtext" id="em-strat" placeholder="Notas de cómo abordar este espacio..."></textarea>
+      </div>
+      <div class="mrow">
+        <div class="mlbl">Estado</div>
+        <div class="st-grid" id="em-stGrid"></div>
+      </div>
+    </div>
+    <div class="mfooter">
+      <button class="mbtn danger" id="emDelBtn" onclick="deleteSpaceFromEdit()" style="display:none">Eliminar</button>
+      <button class="mbtn" onclick="closeModal('editModal')">Cancelar</button>
+      <button class="mbtn primary" onclick="saveSpace()">Guardar</button>
+    </div>
+  </div>
+
+  <!-- RANGE MODAL -->
+  <div class="modal" id="rangeModal" onclick="e=>e.stopPropagation()" style="display:none;max-width:480px;width:480px">
+    <div class="mhead">
+      <div>
+        <div class="mtitle" id="rmTitle">Períodos de trabajo</div>
+        <div style="font-size:11px;color:var(--txt2);font-family:'IBM Plex Mono',monospace;margin-top:2px" id="rmSub"></div>
+      </div>
+      <button class="mclose" onclick="closeModal('rangeModal')">✕</button>
+    </div>
+    <div class="mbody" id="rmBody"></div>
+  </div>
+
+  <!-- SOCIOS MODAL -->
+  <div class="modal" id="sociosModal" onclick="e=>e.stopPropagation()" style="display:none;max-width:420px;width:420px">
+    <div class="mhead">
+      <div class="mtitle" id="socTitle">Registrar socios</div>
+      <button class="mclose" onclick="closeModal('sociosModal')">✕</button>
+    </div>
+    <div class="mbody" id="socBody"></div>
+    <div class="mfooter">
+      <button class="mbtn" onclick="closeModal('sociosModal')">Cancelar</button>
+      <button class="mbtn primary" onclick="saveSocios()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════
+// STATUS CONFIG
+// ══════════════════════════════════════════════════════
+const ST={
+  ACTIVO:          {l:'ACTIVO',          c:'#22c55e',bg:'#052e16'},
+  CALENDARIZACION: {l:'CALEND.',         c:'#a78bfa',bg:'#2e1065'},
+  NEGOCIACION:     {l:'NEGOC.',          c:'#f59e0b',bg:'#451a03'},
+  ESPERANDO:       {l:'ESPERA',          c:'#22d3ee',bg:'#083344'},
+  RECHAZADO:       {l:'RECHAZ.',         c:'#f43f5e',bg:'#4c0519'},
+  SINRESPUESTA:    {l:'SIN RESP.',       c:'#8898c0',bg:'#1a2240'},
+  RETOMAR:         {l:'RETOMAR',         c:'#fb923c',bg:'#431407'},
+};
+
+const PALETTE=['#4f8ef7','#22c55e','#f59e0b','#a78bfa','#22d3ee','#fb923c','#f43f5e','#ec4899','#10b981','#6366f1'];
+
+// ══════════════════════════════════════════════════════
+// SPACES DATA
+// ══════════════════════════════════════════════════════
+const INIT_SPACES=[
+{id:1, n:'Mall Plaza Antofagasta',dir:'Av. Balmaceda 2355',zona:'Centro-Norte',tipo:'Cerrado',flujo:5,st:'CALENDARIZACION',h:'Lun-Dom 10-21h',tel:'600 585 7000',perfil:'ABC1-C2 · Familias · Ejecutivos · Turistas',strat:'Espacio premium. Solicitar punto en pasillo central o terraza. Alto ticket promedio.',lat:-23.6425,lng:-70.3936,prio:'ALTA'},
+{id:2, n:'Parque Angamos (Arauco)',dir:'Av. Pedro Aguirre Cerda s/n',zona:'Sur',tipo:'Cerrado',flujo:5,st:'CALENDARIZACION',h:'Lun-Dom 10-21h',tel:'(2) 2299 0510',perfil:'C2-C3 · Familias sector sur · Alto flujo fines de semana',strat:'Mall más nuevo. Negociar con Arauco directamente. Alto flujo familiar.',lat:-23.6938,lng:-70.3997,prio:'ALTA'},
+{id:3, n:'Mall Espacio La Portada',dir:'Av. Pedro Aguirre Cerda 10578',zona:'Norte',tipo:'Cerrado',flujo:4,st:'ACTIVO',h:'Lun-Dom 10-21h',tel:'(55) 2489 000',perfil:'C2-C3 · Familias norte · Comerciantes',strat:'ACTIVO. Histórico rendimiento alto. Renovar acuerdo mensual.',lat:-23.5940,lng:-70.3670,prio:'ALTA'},
+{id:4, n:'Espacio Urbano Antofagasta',dir:'José Ignacio Zenteno 21',zona:'Centro',tipo:'Cerrado',flujo:4,st:'ACTIVO',h:'Lun-Dom 09-21h',tel:'contacto@espaciourbano.cl',perfil:'C2-C3 · Flujo laboral · Comerciantes centro',strat:'ACTIVO. Bueno para Ignacio y Constanza.',lat:-23.6507,lng:-70.3991,prio:'ALTA'},
+{id:5, n:'Caracol Centenario',dir:'Arturo Prat 565',zona:'Centro',tipo:'Cerrado',flujo:4,st:'NEGOCIACION',h:'Lun-Sáb 09-20h',tel:'En administración',perfil:'C2-C3 · Trabajadores centro',strat:'Galería histórica. Hablar con administrador. Flujo laboral constante L-V.',lat:-23.6502,lng:-70.3987,prio:'MEDIA-ALTA'},
+{id:6, n:'Arauco Express Strip Center',dir:'Av. Edmundo Pérez Zujovic',zona:'Centro-Sur',tipo:'Cerrado',flujo:3,st:'CALENDARIZACION',h:'Lun-Sáb 09-21h',tel:'Administración local',perfil:'C2-C3 · Clientes supermercado',strat:'Flujo constante. Bueno para FACER en curva de aprendizaje.',lat:-23.6720,lng:-70.4030,prio:'MEDIA'},
+{id:7, n:'Ripley Antofagasta',dir:'Arturo Prat 530',zona:'Centro',tipo:'Cerrado',flujo:4,st:'NEGOCIACION',h:'Lun-Dom 10-20:30h',tel:'(55) 263 8000',perfil:'C2-C3 · Tarjetahabientes · Familias urbanas',strat:'Tienda ancla del centro. Afueras = flujo denso. Hablar con gerente.',lat:-23.6502,lng:-70.3978,prio:'ALTA'},
+{id:8, n:'Falabella Mall Plaza',dir:'Av. Balmaceda 2355 (Mall)',zona:'Centro-Norte',tipo:'Cerrado',flujo:5,st:'NEGOCIACION',h:'Lun-Dom 10-21h',tel:'600 390 1200',perfil:'ABC1-C2 · Tarjetahabientes Falabella · Perfil financiero',strat:'Mejor perfil bancario del mall. Acceso Falabella = donante con cuenta activa.',lat:-23.6425,lng:-70.3940,prio:'ALTA'},
+{id:9, n:'Paris Antofagasta',dir:'Av. Balmaceda 2355',zona:'Centro-Norte',tipo:'Cerrado',flujo:4,st:'NEGOCIACION',h:'Lun-Dom 10-20:30h',tel:'600 360 7000',perfil:'C2-C3 · Tarjetahabientes CMR · Familias',strat:'Tienda departamental. Perfil C2 consolidado con capacidad de donación.',lat:-23.6426,lng:-70.3942,prio:'ALTA'},
+{id:10,n:'Hites Antofagasta',dir:'Almirante Latorre 2661',zona:'Centro',tipo:'Cerrado',flujo:4,st:'SINRESPUESTA',h:'Lun-Dom 10-20:30h',tel:'(55) 245 4731',perfil:'C2-C3 · Tarjetahabientes Hites',strat:'Tienda de alta penetración C3. Hablar con gerente de local.',lat:-23.6499,lng:-70.3975,prio:'MEDIA-ALTA'},
+{id:11,n:'La Polar Antofagasta',dir:'Arturo Prat 446',zona:'Centro',tipo:'Cerrado',flujo:3,st:'SINRESPUESTA',h:'Lun-Dom 10-20:30h',tel:'600 391 3000',perfil:'C3-D · Tarjetahabientes La Polar',strat:'Perfil C3. Volumen alto. Afueras del local en paseo Prat.',lat:-23.6500,lng:-70.3982,prio:'MEDIA'},
+{id:12,n:'Sodimac Mall Plaza',dir:'Av. Balmaceda 2355 (Mall)',zona:'Centro-Norte',tipo:'Cerrado',flujo:4,st:'NEGOCIACION',h:'Lun-Dom 09-21h',tel:'600 762 1111',perfil:'C2-C3 · Propietarios · Familias',strat:'Perfil propietario. Donante llega a invertir en su hogar — receptivo a causa social.',lat:-23.6424,lng:-70.3944,prio:'MEDIA-ALTA'},
+{id:13,n:'Sodimac Sur Angamos',dir:'Sector Angamos Sur',zona:'Sur',tipo:'Cerrado',flujo:3,st:'NEGOCIACION',h:'Lun-Dom 09-21h',tel:'600 762 1111',perfil:'C2-C3 · Propietarios sector sur',strat:'Segunda ubicación Sodimac. Subgerente de tienda. Proceso 2-3 semanas.',lat:-23.6890,lng:-70.3970,prio:'MEDIA'},
+{id:14,n:'Johnson Antofagasta',dir:'Arturo Prat / Centro',zona:'Centro',tipo:'Cerrado',flujo:3,st:'SINRESPUESTA',h:'Lun-Sáb 09-20h',tel:'(2) 2430 5000',perfil:'C3 · Perfil popular · Tarjetahabientes Johnson',strat:'Perfil popular. Volumen compensatorio. Gerente de tienda.',lat:-23.6501,lng:-70.3984,prio:'MEDIA'},
+{id:15,n:'Líder Mall Plaza',dir:'Av. Balmaceda 2355 (Mall)',zona:'Centro-Norte',tipo:'Cerrado',flujo:5,st:'NEGOCIACION',h:'Lun-Dom 08-22h',tel:'600 600 0600',perfil:'C2-C3 · Familias · Compras semanales',strat:'Hipermercado con flujo más alto del mall. Subgerente + admin mall.',lat:-23.6427,lng:-70.3941,prio:'ALTA'},
+{id:16,n:'Unimarc Gran Vía',dir:'Av. Gran Vía',zona:'Centro-Norte',tipo:'Cerrado',flujo:3,st:'ACTIVO',h:'Lun-Dom 08-22h',tel:'Jefe de local',perfil:'C2-C3 · Familias · Compras diarias',strat:'ACTIVO. Flujo constante. Turnos tarde ideales.',lat:-23.6452,lng:-70.3882,prio:'MEDIA'},
+{id:17,n:'Unimarc Av. Brasil',dir:'Av. Brasil s/n',zona:'Centro',tipo:'Cerrado',flujo:3,st:'ACTIVO',h:'Lun-Dom 08-22h',tel:'Jefe de local',perfil:'C2-C3 · Flujo laboral y familiar',strat:'ACTIVO. Bueno para turnos mediodía.',lat:-23.6550,lng:-70.4010,prio:'MEDIA'},
+{id:18,n:'Unimarc Pedro Aguirre Cerda',dir:'Av. Pedro Aguirre Cerda',zona:'Norte',tipo:'Cerrado',flujo:3,st:'SINRESPUESTA',h:'Lun-Dom 08-22h',tel:'Jefe de local',perfil:'C2-C3 · Familias sector norte',strat:'Hablar con jefe de local. Sector norte perfil familiar.',lat:-23.5960,lng:-70.3700,prio:'MEDIA'},
+{id:19,n:'Jumbo Antofagasta',dir:'Av. Balmaceda sector norte',zona:'Centro-Norte',tipo:'Cerrado',flujo:4,st:'NEGOCIACION',h:'Lun-Dom 08-22h',tel:'(55) 260 0200',perfil:'ABC1-C2 · Familias premium · Ejecutivos',strat:'Perfil ABC1-C2. Mejor supermercado en ticket promedio.',lat:-23.6400,lng:-70.3900,prio:'ALTA'},
+{id:20,n:'Santa Isabel Centro',dir:'Arturo Prat / Centro',zona:'Centro',tipo:'Cerrado',flujo:3,st:'SINRESPUESTA',h:'Lun-Dom 08-22h',tel:'Jefe de local',perfil:'C3 · Trabajadores centro',strat:'Hablar con jefe de local. Flujo laboral hora de almuerzo.',lat:-23.6503,lng:-70.3992,prio:'MEDIA'},
+{id:21,n:'Tottus Antofagasta',dir:'Sector Arauco Express Sur',zona:'Sur',tipo:'Cerrado',flujo:4,st:'NEGOCIACION',h:'Lun-Dom 08-23h',tel:'(2) 2378 0000',perfil:'C2-C3 · Familias · Alto volumen · Horario extendido',strat:'Hipermercado de alto flujo. Negociar con strip center + Tottus.',lat:-23.6720,lng:-70.4028,prio:'MEDIA-ALTA'},
+{id:22,n:'BCI Centro — Afueras',dir:'Prat / Washington, Centro',zona:'Centro',tipo:'Abierto',flujo:3,st:'ESPERANDO',h:'Lun-Vie 09-14h',tel:'(55) 268 2000',perfil:'ABC1-C2 · Clientes bancarios · Cuenta corriente activa',strat:'Mejor perfil bancario del centro. Hablar con gerente de sucursal.',lat:-23.6497,lng:-70.3963,prio:'ALTA'},
+{id:23,n:'Banco Estado Antofagasta',dir:'Matta / Centro',zona:'Centro',tipo:'Abierto',flujo:4,st:'NEGOCIACION',h:'Lun-Vie 09-14h',tel:'600 200 7000',perfil:'C2-C3-D · Cuentas RUT · Masivo',strat:'Cola exterior = flujo cautivo denso. Argumento Erika especialmente potente.',lat:-23.6505,lng:-70.3987,prio:'ALTA'},
+{id:24,n:'Banco Santander Centro',dir:'Arturo Prat / Centro',zona:'Centro',tipo:'Abierto',flujo:3,st:'NEGOCIACION',h:'Lun-Vie 09-14h',tel:'600 320 3000',perfil:'C2 · Clientes bancarios activos',strat:'Vía pública exterior — no requiere permiso banco. Donante con capacidad confirmada.',lat:-23.6500,lng:-70.3979,prio:'MEDIA-ALTA'},
+{id:25,n:'Banco de Chile Antofagasta',dir:'Matta / Centro',zona:'Centro',tipo:'Abierto',flujo:3,st:'NEGOCIACION',h:'Lun-Vie 09-14h',tel:'600 637 3737',perfil:'ABC1-C2 · Perfil ejecutivo-profesional',strat:'Perfil alto. Cola exterior = donante de calidad.',lat:-23.6503,lng:-70.3982,prio:'MEDIA-ALTA'},
+{id:26,n:'Coopeuch / Caja Los Andes',dir:'Centro Antofagasta',zona:'Centro',tipo:'Abierto',flujo:3,st:'SINRESPUESTA',h:'Lun-Vie 09-14h',tel:'600 200 1200',perfil:'C3 · Ahorrantes · Perfil popular-laboral',strat:'Cola exterior = flujo cautivo. C3 con disposición a causa social.',lat:-23.6508,lng:-70.3977,prio:'MEDIA'},
+{id:27,n:'Registro Civil — Centro',dir:'Maipú 758',zona:'Centro',tipo:'Servicio',flujo:4,st:'ESPERANDO',h:'Lun-Vie 09-14h',tel:'(55) 245 3600',perfil:'Todos los segmentos · Flujo cautivo · Espera ~20 min',strat:'ALTA PRIORIDAD. Personas en sala de espera = mejor perfil F2F de la ciudad.',lat:-23.6508,lng:-70.3974,prio:'ALTA'},
+{id:28,n:'SII — Impuestos Internos',dir:'Matta 21',zona:'Centro',tipo:'Servicio',flujo:3,st:'SINRESPUESTA',h:'Lun-Vie 09-14h',tel:'(55) 245 2300',perfil:'C2-C3 · Empresarios · Profesionales',strat:'Perfil profesional. Hablar con encargado de instalaciones.',lat:-23.6500,lng:-70.3991,prio:'MEDIA'},
+{id:29,n:'Municipalidad de Antofagasta',dir:'Prat 384',zona:'Centro',tipo:'Servicio',flujo:3,st:'NEGOCIACION',h:'Lun-Vie 09-14h',tel:'(55) 240 9000',perfil:'Todos los segmentos · Ciudadanos en trámite',strat:'Doble valor: permiso para otros espacios + punto captación propio.',lat:-23.6510,lng:-70.3997,prio:'ALTA'},
+{id:30,n:'Hospital Regional Antofagasta',dir:'Av. Argentina 1962',zona:'Centro-Sur',tipo:'Servicio',flujo:5,st:'SINRESPUESTA',h:'Todo el día (exterior)',tel:'(55) 265 6565',perfil:'Todos los segmentos · Afluencia masiva · Acompañantes',strat:'Exterior = flujo masivo sin permiso. Argumento salud infantil UNICEF conecta.',lat:-23.6589,lng:-70.3925,prio:'ALTA'},
+{id:31,n:'COMPIN Antofagasta',dir:'Arturo Prat / Centro',zona:'Centro',tipo:'Servicio',flujo:3,st:'SINRESPUESTA',h:'Lun-Vie 09-14h',tel:'(55) 240 9100',perfil:'Trabajadores · Licencias · Perfil laboral con ingreso estable',strat:'Cola exterior constante. Hablar con administración.',lat:-23.6498,lng:-70.3984,prio:'MEDIA'},
+{id:32,n:'ChileAtiende Antofagasta',dir:'Av. Matta / Centro',zona:'Centro',tipo:'Servicio',flujo:3,st:'SINRESPUESTA',h:'Lun-Vie 09-14h',tel:'101',perfil:'Todos los segmentos · Trámites gubernamentales',strat:'Múltiples servicios = flujo variado y constante.',lat:-23.6502,lng:-70.3990,prio:'MEDIA'},
+{id:33,n:'Terminal de Buses Rodoviario',dir:'Balmaceda 2041',zona:'Centro',tipo:'Tránsito',flujo:4,st:'NEGOCIACION',h:'Lun-Dom 06-23h',tel:'(55) 226 3145',perfil:'C2-C3 · Viajeros · Familias · Mineros en tránsito',strat:'Flujo constante y diverso. Fuerte en llegadas/salidas y turnos mineros.',lat:-23.6510,lng:-70.3987,prio:'ALTA'},
+{id:34,n:'Aeropuerto Cerro Moreno (ANF)',dir:'Ruta 1 Norte s/n',zona:'Norte — Cerro Moreno',tipo:'Tránsito',flujo:5,st:'RETOMAR',h:'Según vuelos (pico 06-10h y 16-20h)',tel:'MOP Concesiones: (2) 2449 3000',perfil:'ABC1 · Ejecutivos · Mineros · Turistas · Mejor ticket ciudad',strat:'RETOMAR. Nueva concesionaria 2025/2026. Contactar MOP + nueva empresa.',lat:-23.4447,lng:-70.4452,prio:'ALTA'},
+{id:35,n:'Estación Ferroviaria FCAB',dir:'Bolívar 255',zona:'Centro',tipo:'Tránsito',flujo:2,st:'SINRESPUESTA',h:'Según horario ferroviario',tel:'(55) 220 6000',perfil:'C3 · Trabajadores mineros · Personal FCAB',strat:'Flujo bajo pero minero con ingreso estable. Administración FCAB.',lat:-23.6516,lng:-70.3967,prio:'MEDIA'},
+{id:36,n:'Paseo Peatonal Arturo Prat',dir:'Arturo Prat (Plaza Colón—Matta)',zona:'Centro',tipo:'Abierto',flujo:5,st:'ACTIVO',h:'Todo el día (pico 10-20h)',tel:'Sin permiso — vía pública',perfil:'C2-C3 · Flujo comercial más denso de la ciudad',strat:'Eje comercial de mayor densidad. Vía pública sin permiso. E.Pitch + producción.',lat:-23.6503,lng:-70.3984,prio:'ALTA'},
+{id:37,n:'Paseo Manuel Antonio Matta',dir:'Matta (Arturo Prat—San Martín)',zona:'Centro',tipo:'Abierto',flujo:4,st:'ACTIVO',h:'Lun-Dom 09-20h',tel:'Sin permiso — vía pública',perfil:'C2-C3 · Artesanos · Trabajadores · Feria',strat:'Feria artesanal = donante en modo compra = receptivo.',lat:-23.6500,lng:-70.3992,prio:'MEDIA-ALTA'},
+{id:38,n:'Universidad de Antofagasta',dir:'Av. Universidad 02800',zona:'Sur',tipo:'Abierto',flujo:4,st:'SINRESPUESTA',h:'Lun-Vie 08-19h',tel:'(55) 263 7100',perfil:'Docentes · Administrativos · Estudiantes 3er-5to año',strat:'Personal docente con ingreso estable. Proponer charla UNICEF + captación.',lat:-23.7000,lng:-70.4150,prio:'MEDIA'},
+{id:39,n:'UCN — U. Católica del Norte',dir:'Av. Angamos 0610',zona:'Centro-Norte',tipo:'Abierto',flujo:4,st:'SINRESPUESTA',h:'Lun-Vie 08-19h',tel:'(55) 235 5000',perfil:'Docentes · Administrativos · Estudiantes · Perfil C2',strat:'Campus central alto flujo. Vinculación con el Medio facilita acceso.',lat:-23.6350,lng:-70.3950,prio:'MEDIA'},
+{id:40,n:'INACAP Antofagasta',dir:'Av. Pedro Aguirre Cerda',zona:'Norte',tipo:'Abierto',flujo:3,st:'SINRESPUESTA',h:'Lun-Vie 08-20h',tel:'(55) 246 7000',perfil:'Estudiantes técnicos · C3 · Jóvenes trabajadores',strat:'Dirección académica. Jóvenes con primer empleo = buenos donantes de causa.',lat:-23.5980,lng:-70.3690,prio:'MEDIA'},
+{id:41,n:'AIEP Antofagasta',dir:'Arturo Prat / Centro',zona:'Centro',tipo:'Abierto',flujo:3,st:'SINRESPUESTA',h:'Lun-Vie 08-20h',tel:'(55) 246 8000',perfil:'Estudiantes técnicos · Profesionales en formación',strat:'Instituto técnico. Perfil juvenil-laboral. Hablar con dirección.',lat:-23.6498,lng:-70.3972,prio:'MEDIA'},
+{id:42,n:'Plaza Colón — Centro',dir:'Av. Balmaceda / Plaza Colón',zona:'Centro',tipo:'Abierto',flujo:4,st:'ACTIVO',h:'Todo el día (pico 11-19h)',tel:'Sin permiso — plaza pública',perfil:'Todos los segmentos · Familias · Trabajadores · Turistas',strat:'ACTIVO. Plaza principal. No requiere permiso. Flujo permanente.',lat:-23.6491,lng:-70.3990,prio:'MEDIA-ALTA'},
+{id:43,n:'Costanera — Av. Balmaceda',dir:'Av. José Manuel Balmaceda',zona:'Centro-Norte costero',tipo:'Abierto',flujo:4,st:'ACTIVO',h:'Mayor flujo FDS 11-19h',tel:'Sin permiso — borde costero',perfil:'C2-C3 · Familias · Deportistas · Turistas',strat:'Excelente fines de semana. Perfil familiar relajado = muy receptivo.',lat:-23.6360,lng:-70.3910,prio:'MEDIA-ALTA'},
+{id:44,n:'Plaza Washington',dir:'Jorge Washington / Centro',zona:'Centro',tipo:'Abierto',flujo:3,st:'ACTIVO',h:'Todo el día',tel:'Sin permiso — plaza pública',perfil:'C2-C3 · Trabajadores · Familias',strat:'Plaza secundaria. Flujo laboral. Pico hora de almuerzo.',lat:-23.6510,lng:-70.3969,prio:'MEDIA'},
+{id:45,n:'Parque Brasil — Área Verde',dir:'Av. Brasil / sector centro',zona:'Centro',tipo:'Abierto',flujo:3,st:'ACTIVO',h:'Mayor flujo mañanas y tardecita',tel:'Sin permiso — parque público',perfil:'Familias · Deportistas · Adultos mayores',strat:'Flujo tranquilo. Adulto mayor = receptivo a causa infantil.',lat:-23.6555,lng:-70.4017,prio:'MEDIA'},
+{id:46,n:'Mercado Central de Antofagasta',dir:'Uribe / Maipú, Centro',zona:'Centro',tipo:'Abierto',flujo:4,st:'NEGOCIACION',h:'Lun-Dom 07-18h',tel:'Administración del Mercado',perfil:'C3 · Comerciantes · Familias · Perfil popular',strat:'Mercado histórico 1920. Flujo masivo. Admin recinto + municipalidad.',lat:-23.6506,lng:-70.3996,prio:'MEDIA-ALTA'},
+{id:47,n:'Easy Antofagasta',dir:'Sector sur / Angamos',zona:'Sur',tipo:'Cerrado',flujo:3,st:'NEGOCIACION',h:'Lun-Dom 09-21h',tel:'(55) 254 5000',perfil:'C2-C3 · Propietarios · Constructores',strat:'Similar a Sodimac. Hablar con subgerente.',lat:-23.6880,lng:-70.3982,prio:'MEDIA'},
+{id:48,n:'Cinépolis Antofagasta',dir:'Mall Parque Angamos',zona:'Sur',tipo:'Cerrado',flujo:3,st:'NEGOCIACION',h:'Según cartelera (pico FDS 14-22h)',tel:'(2) 2233 2000',perfil:'C2-C3 · Jóvenes · Familias · Perfil emocional positivo',strat:'Donante en modo disfrute = receptivo. Pre-función fines de semana.',lat:-23.6930,lng:-70.3992,prio:'MEDIA'},
+{id:49,n:'Puerto Nuevo (Proyecto EPA)',dir:'Recinto portuario nuevo',zona:'Puerto / Costero',tipo:'Abierto',flujo:4,st:'NEGOCIACION',h:'Por definir',tel:'EPA: (55) 220 0600',perfil:'ABC1-C2 · Turístico-empresarial · Alto ticket',strat:'Negociar con EPA (RSE). UNICEF = aliado de imagen para EPA.',lat:-23.6390,lng:-70.3942,prio:'ALTA'},
+{id:50,n:'Enjoy Antofagasta (Casino)',dir:'Av. Balmaceda costero',zona:'Centro-Norte',tipo:'Cerrado',flujo:3,st:'SINRESPUESTA',h:'Lun-Dom 14-03h',tel:'(55) 228 5600',perfil:'ABC1-C2 · Ejecutivos · Turistas · Alto ticket',strat:'Perfil ABC1. Hablar con gerencia casino. Foyer/entrada. Turno tarde.',lat:-23.6415,lng:-70.3922,prio:'ALTA'},
+{id:51,n:'Estadio Calvo y Bascuñán',dir:'Av. Pedro Aguirre Cerda',zona:'Norte',tipo:'Abierto',flujo:4,st:'SINRESPUESTA',h:'Días de partido',tel:'(55) 223 3300',perfil:'C2-C3 · Fanáticos · Familias',strat:'Flujo masivo en días de partido. Exterior sin permiso. Alta emoción.',lat:-23.6015,lng:-70.3702,prio:'MEDIA'},
+{id:52,n:'Playa Huáscar / La Chimba',dir:'Sector norte costero',zona:'Norte costero',tipo:'Abierto',flujo:3,st:'ACTIVO',h:'FDS temporada (11-20h)',tel:'Sin permiso — playa pública',perfil:'C2-C3 · Familias · Jóvenes · Turistas',strat:'Perfil familiar relajado en temporada. Causa infantil conecta.',lat:-23.5800,lng:-70.3702,prio:'MEDIA'},
+{id:53,n:'Clínica del Norte (privada)',dir:'Sector norte Antofagasta',zona:'Norte',tipo:'Servicio',flujo:3,st:'SINRESPUESTA',h:'Lun-Dom (exterior 08-18h)',tel:'(55) 248 0000',perfil:'ABC1-C2 · Familias de clase alta · Ejecutivos',strat:'Clínica privada. Mejor perfil de salud. Hablar con administración.',lat:-23.6050,lng:-70.3730,prio:'MEDIA-ALTA'},
+{id:54,n:'Zona Franca (Delegación ANF)',dir:'Centro Antofagasta',zona:'Centro',tipo:'Cerrado',flujo:2,st:'SINRESPUESTA',h:'Lun-Vie 09-18h',tel:'(55) 236 0000',perfil:'Empresarios · Importadores · ABC1-C2',strat:'Perfil empresarial de primer nivel. Hablar con administración delegación.',lat:-23.6495,lng:-70.3962,prio:'MEDIA'},
+{id:55,n:'Afueras Cenco Mall (Lab)',dir:'Cenco Mall, afueras',zona:'Centro-Sur',tipo:'Abierto',flujo:3,st:'ACTIVO',h:'Todo el día 10-20h',tel:'Sin permiso — vía pública',perfil:'C2-C3 · Flujo mixto retail',strat:'Lab E.Pitch exclusivo. Práctica de apertura rápida y manejo del NO.',lat:-23.6580,lng:-70.3962,prio:'MEDIA'},
+];
+
+// ══════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════
+let spaces = JSON.parse(JSON.stringify(INIT_SPACES));
+let ranges = {}; // {spaceId: [{id, from, to, note, socios}]}
+let activeFilter='ALL';
+let currentView='map';
+let editingId=null;
+let calYear=2026, calMonth=2; // 0-indexed, 2=March
+let clickCoord=null;
+let _rangeSid=null, _socioRid=null, _socioSid=null;
+let nextId=100;
+
+// ══════════════════════════════════════════════════════
+// MAP INIT
+// ══════════════════════════════════════════════════════
+const map=L.map('map',{center:[-23.652,-70.396],zoom:13});
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+  attribution:'© OpenStreetMap © CartoDB',subdomains:'abcd',maxZoom:19
+}).addTo(map);
+
+map.on('click',e=>{
+  clickCoord={lat:e.latlng.lat.toFixed(5),lng:e.latlng.lng.toFixed(5)};
+  if(document.getElementById('editModal').style.display!=='none'){
+    document.getElementById('em-lat').value=clickCoord.lat;
+    document.getElementById('em-lng').value=clickCoord.lng;
+    toast('📍 Coordenadas capturadas del mapa');
+  }
+});
+
+const markers={};
+function makeIcon(st){
+  const s=ST[st]||{c:'#888',bg:'#333'};
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 26 34">
+    <path d="M13 0C5.82 0 0 5.82 0 13c0 8.67 13 21 13 21s13-12.33 13-21C26 5.82 20.18 0 13 0z" fill="${s.c}" opacity=".9"/>
+    <circle cx="13" cy="13" r="5.5" fill="white" opacity=".85"/>
+  </svg>`;
+  return L.divIcon({html:svg,className:'',iconSize:[26,34],iconAnchor:[13,34],popupAnchor:[0,-34]});
+}
+
+function initMarkers(){
+  spaces.forEach(s=>{
+    const m=L.marker([s.lat,s.lng],{icon:makeIcon(s.st)})
+      .addTo(map)
+      .on('click',()=>openSpaceModal(s.id));
+    markers[s.id]=m;
+  });
+}
+
+function updateMarker(id){
+  const s=spaces.find(x=>x.id===id);
+  if(!s||!markers[id])return;
+  markers[id].setIcon(makeIcon(s.st));
+}
+
+function addMarker(s){
+  const m=L.marker([s.lat,s.lng],{icon:makeIcon(s.st)})
+    .addTo(map)
+    .on('click',()=>openSpaceModal(s.id));
+  markers[s.id]=m;
+}
+
+// ══════════════════════════════════════════════════════
+// SIDEBAR
+// ══════════════════════════════════════════════════════
+function renderSidebar(){
+  const q=document.getElementById('srch').value.toLowerCase();
+  const filtered=spaces.filter(s=>{
+    const mq=!q||[s.n,s.zona,s.tipo,s.dir].join(' ').toLowerCase().includes(q);
+    const mf=activeFilter==='ALL'||s.st===activeFilter;
+    return mq&&mf;
+  });
+  document.getElementById('sideCount').textContent=`${filtered.length} espacio${filtered.length!==1?'s':''} · click para ver detalle`;
+  const html=filtered.map(s=>{
+    const st=ST[s.st]||{l:s.st,c:'#888',bg:'#333'};
+    const dots=Array.from({length:5},(_,i)=>`<div class="sc-dot ${i<s.flujo?'on':''}"></div>`).join('');
+    const tc={'Cerrado':'C','Abierto':'A','Servicio':'S','Tránsito':'T'}[s.tipo]||'?';
+    const tcls={'Cerrado':'type-C','Abierto':'type-A','Servicio':'type-S','Tránsito':'type-T'}[s.tipo]||'';
+    const hasR=(ranges[s.id]||[]).length>0;
+    return `<div class="sc" id="sc-${s.id}" onclick="openSpaceModal(${s.id})">
+      <div class="sc-top">
+        <div class="sc-name">${s.n}</div>
+        <div class="sc-badge" style="background:${st.bg};color:${st.c}">${st.l}</div>
+      </div>
+      <div class="sc-sub">${s.zona} · ${s.dir}</div>
+      <div class="sc-bottom">
+        <div class="sc-dots">${dots}</div>
+        <div style="display:flex;align-items:center;gap:5px">
+          ${hasR?`<div class="sc-hasdates" title="Tiene períodos registrados"></div>`:''}
+          <div class="sc-type ${tcls}">${tc}</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('sList').innerHTML=html||`<div class="empty-state">Sin resultados</div>`;
+  updateFilterCounts();
+}
+
+function updateFilterCounts(){
+  const cts={ALL:spaces.length};
+  Object.keys(ST).forEach(k=>cts[k]=0);
+  spaces.forEach(s=>cts[s.st]=(cts[s.st]||0)+1);
+  Object.entries(cts).forEach(([k,v])=>{
+    const el=document.getElementById('fc-'+k);
+    if(el)el.textContent=v;
+  });
+}
+
+function setFilter(f){
+  activeFilter=f;
+  document.querySelectorAll('.fchip').forEach(c=>c.classList.toggle('fsel',c.dataset.f===f));
+  renderSidebar();
+}
+
+// ══════════════════════════════════════════════════════
+// SPACE DETAIL MODAL
+// ══════════════════════════════════════════════════════
+function openSpaceModal(id){
+  const s=spaces.find(x=>x.id===id);
+  if(!s)return;
+  // highlight sidebar
+  document.querySelectorAll('.sc').forEach(c=>c.classList.toggle('sel',c.id==='sc-'+id));
+  if(currentView==='map'){map.flyTo([s.lat,s.lng],15,{duration:.6});}
+
+  const st=ST[s.st]||{l:s.st,c:'#888',bg:'#333'};
+  const dots=Array.from({length:5},(_,i)=>`<div class="dens-seg ${i<s.flujo?'on':''}"></div>`).join('');
+  const sr=ranges[id]||[];
+  const rangeHtml=sr.length?sr.map(r=>`
+    <div class="lpu-range-row">
+      <span>${fmtDate(r.from)} → ${fmtDate(r.to)}</span>
+      <span style="color:var(--green)">${r.socios!=null?r.socios+' socios':'—'}</span>
+    </div>`).join(''):`<div style="color:var(--txt3);font-size:10px;font-family:'IBM Plex Mono',monospace;padding:4px 0">Sin períodos registrados</div>`;
+
+  document.getElementById('smTitle').textContent=s.n;
+  document.getElementById('smTitle').insertAdjacentHTML('afterend',`<div style="margin-top:4px"><span class="sc-badge" style="background:${st.bg};color:${st.c};font-size:10px;padding:2px 8px">${st.l}</span></div>`);
+
+  document.getElementById('smBody').innerHTML=`
+    <div class="lpu-grid" style="margin-bottom:14px">
+      <div class="lpu-cell"><div class="lpu-cl">Zona</div><div class="lpu-cv">${s.zona}</div></div>
+      <div class="lpu-cell"><div class="lpu-cl">Tipo</div><div class="lpu-cv">${s.tipo}</div></div>
+      <div class="lpu-cell" style="grid-column:1/-1"><div class="lpu-cl">Dirección</div><div class="lpu-cv">${s.dir}</div></div>
+      <div class="lpu-cell" style="grid-column:1/-1"><div class="lpu-cl">Horario</div><div class="lpu-cv">${s.h}</div></div>
+      <div class="lpu-cell" style="grid-column:1/-1">
+        <div class="lpu-cl">Flujo</div>
+        <div class="dens-row" style="margin-top:4px">${dots}</div>
+      </div>
+      <div class="lpu-cell" style="grid-column:1/-1"><div class="lpu-cl">Perfil donante</div><div class="lpu-cv">${s.perfil}</div></div>
+      <div class="lpu-cell" style="grid-column:1/-1"><div class="lpu-cl">Contacto</div><div class="lpu-cv">${s.tel}</div></div>
+    </div>
+    ${s.strat?`<div style="background:var(--s3);border-radius:7px;padding:10px 12px;border-left:2px solid var(--acc);font-size:12px;line-height:1.5;margin-bottom:14px">${s.strat}</div>`:''}
+    <div class="section-title">PERÍODOS DE TRABAJO</div>
+    <div class="lpu-ranges">${rangeHtml}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px">
+      <button class="lpu-btn" onclick="closeModal('spaceModal');openRangeModal(${id})">📅 Gestionar períodos</button>
+      <button class="lpu-btn sec" onclick="closeModal('spaceModal');openEditSpace(${id})">✏️ Editar espacio</button>
+    </div>
+    <div class="section-title">CAMBIAR ESTADO</div>
+    <div class="st-grid" style="margin-bottom:0">
+      ${Object.entries(ST).map(([k,v])=>`<button class="st-opt ${s.st===k?'sel-st':''}" style="background:${v.bg};color:${v.c}" onclick="quickSetStatus(${id},'${k}')">${v.l}</button>`).join('')}
+    </div>
+  `;
+  showModal('spaceModal');
+}
+
+function quickSetStatus(id,st){
+  const s=spaces.find(x=>x.id===id);
+  if(s){s.st=st;updateMarker(id);renderSidebar();}
+  closeModal('spaceModal');
+  toast('Estado actualizado: '+ST[st].l);
+}
+
+// ══════════════════════════════════════════════════════
+// ADD / EDIT SPACE
+// ══════════════════════════════════════════════════════
+function openAddSpace(){
+  editingId=null;
+  document.getElementById('emTitle').textContent='Nuevo Espacio';
+  document.getElementById('emDelBtn').style.display='none';
+  ['em-name','em-dir','em-zona','em-hora','em-tel','em-perfil','em-strat'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el)el.value='';
+  });
+  document.getElementById('em-tipo').value='Cerrado';
+  document.getElementById('em-flujo').value='3';
+  document.getElementById('em-prio').value='MEDIA';
+  if(clickCoord){
+    document.getElementById('em-lat').value=clickCoord.lat;
+    document.getElementById('em-lng').value=clickCoord.lng;
+  }else{
+    document.getElementById('em-lat').value='';
+    document.getElementById('em-lng').value='';
+  }
+  buildStGrid('em-stGrid','NEGOCIACION');
+  showModal('editModal');
+}
+
+function openEditSpace(id){
+  const s=spaces.find(x=>x.id===id);
+  if(!s)return;
+  editingId=id;
+  document.getElementById('emTitle').textContent='Editar: '+s.n;
+  document.getElementById('emDelBtn').style.display='block';
+  document.getElementById('em-name').value=s.n;
+  document.getElementById('em-dir').value=s.dir;
+  document.getElementById('em-zona').value=s.zona;
+  document.getElementById('em-hora').value=s.h;
+  document.getElementById('em-tel').value=s.tel;
+  document.getElementById('em-perfil').value=s.perfil;
+  document.getElementById('em-strat').value=s.strat||'';
+  document.getElementById('em-tipo').value=s.tipo;
+  document.getElementById('em-flujo').value=s.flujo;
+  document.getElementById('em-prio').value=s.prio||'MEDIA';
+  document.getElementById('em-lat').value=s.lat;
+  document.getElementById('em-lng').value=s.lng;
+  buildStGrid('em-stGrid',s.st);
+  showModal('editModal');
+}
+
+function buildStGrid(containerId,selected){
+  document.getElementById(containerId).innerHTML=Object.entries(ST).map(([k,v])=>
+    `<button class="st-opt ${k===selected?'sel-st':''}" style="background:${v.bg};color:${v.c}" onclick="selectSt(this,'${k}')">${v.l}</button>`
+  ).join('');
+}
+
+function selectSt(el,k){
+  el.closest('.st-grid').querySelectorAll('.st-opt').forEach(b=>b.classList.remove('sel-st'));
+  el.classList.add('sel-st');
+}
+
+function getSelectedSt(containerId){
+  const sel=document.querySelector(`#${containerId} .sel-st`);
+  return sel?Object.keys(ST).find(k=>ST[k].l===sel.textContent.trim())||'NEGOCIACION':'NEGOCIACION';
+}
+
+function saveSpace(){
+  const name=document.getElementById('em-name').value.trim();
+  const lat=parseFloat(document.getElementById('em-lat').value);
+  const lng=parseFloat(document.getElementById('em-lng').value);
+  if(!name||isNaN(lat)||isNaN(lng)){toast('⚠️ Nombre y coordenadas son obligatorios');return;}
+  const st=document.querySelector('#em-stGrid .sel-st');
+  const stVal=st?Object.keys(ST).find(k=>ST[k].l===st.textContent.trim())||'NEGOCIACION':'NEGOCIACION';
+  const data={
+    n:name, dir:document.getElementById('em-dir').value,
+    zona:document.getElementById('em-zona').value,
+    tipo:document.getElementById('em-tipo').value,
+    flujo:parseInt(document.getElementById('em-flujo').value),
+    prio:document.getElementById('em-prio').value,
+    h:document.getElementById('em-hora').value,
+    tel:document.getElementById('em-tel').value,
+    perfil:document.getElementById('em-perfil').value,
+    strat:document.getElementById('em-strat').value,
+    st:stVal, lat, lng,
+  };
+  if(editingId){
+    const idx=spaces.findIndex(x=>x.id===editingId);
+    spaces[idx]={...spaces[idx],...data};
+    updateMarker(editingId);
+    toast('✅ Espacio actualizado');
+  }else{
+    const id=nextId++;
+    spaces.push({id,...data});
+    addMarker({id,...data});
+    toast('✅ Espacio creado');
+  }
+  closeModal('editModal');
+  renderSidebar();
+}
+
+function deleteSpaceFromEdit(){
+  if(!editingId)return;
+  if(!confirm('¿Eliminar este espacio?'))return;
+  spaces=spaces.filter(x=>x.id!==editingId);
+  if(markers[editingId]){map.removeLayer(markers[editingId]);delete markers[editingId];}
+  delete ranges[editingId];
+  closeModal('editModal');
+  renderSidebar();
+  toast('🗑 Espacio eliminado');
+}
+
+// ══════════════════════════════════════════════════════
+// RANGE MODAL
+// ══════════════════════════════════════════════════════
+function openRangeModal(id){
+  _rangeSid=id;
+  const s=spaces.find(x=>x.id===id);
+  document.getElementById('rmTitle').textContent='Períodos — '+s.n;
+  document.getElementById('rmSub').textContent=s.zona+' · '+s.tipo;
+  renderRangeBody();
+  showModal('rangeModal');
+}
+
+function renderRangeBody(){
+  const id=_rangeSid;
+  const sr=ranges[id]||[];
+  const colorIdx=id%PALETTE.length;
+  const col=PALETTE[colorIdx];
+  const listHtml=sr.length?sr.map(r=>`
+    <div class="range-item">
+      <div class="ri-info">
+        <div class="ri-dates">📅 ${fmtDate(r.from)} → ${fmtDate(r.to)}</div>
+        ${r.note?`<div class="ri-note">${r.note}</div>`:''}
+        <div class="ri-socios">Socios: <span>${r.socios!=null?r.socios:'—'}</span>
+          <button style="margin-left:8px;background:none;border:1px solid var(--brd2);border-radius:4px;color:var(--txt2);font-size:10px;font-family:'IBM Plex Mono',monospace;padding:1px 7px;cursor:pointer" onclick="openSociosModal(${id},${r.id})">✏️ ingresar</button>
+        </div>
+      </div>
+      <button class="ri-del" onclick="deleteRange(${id},${r.id})">✕</button>
+    </div>`).join(''):`<div class="no-ranges">Sin períodos registrados aún</div>`;
+
+  document.getElementById('rmBody').innerHTML=`
+    <div class="section-title">PERÍODOS EXISTENTES</div>
+    ${listHtml}
+    <div class="divider"></div>
+    <div class="section-title">AGREGAR NUEVO PERÍODO</div>
+    <div class="add-range-form">
+      <div class="arr">
+        <div>
+          <div class="mlbl">Fecha inicio *</div>
+          <input type="date" class="minput" id="rf-from" value="2026-03-10">
+        </div>
+        <div>
+          <div class="mlbl">Fecha fin *</div>
+          <input type="date" class="minput" id="rf-to" value="2026-03-15">
+        </div>
+      </div>
+      <div class="mrow">
+        <div class="mlbl">Nota (opcional)</div>
+        <input class="minput" id="rf-note" placeholder="Ej: Turno mañana, coord. con Erika...">
+      </div>
+      <button class="mbtn primary" style="width:100%;margin-top:4px" onclick="addRange(${id})">+ Agregar período</button>
+    </div>
+  `;
+}
+
+function addRange(id){
+  const from=document.getElementById('rf-from').value;
+  const to=document.getElementById('rf-to').value;
+  if(!from||!to){toast('⚠️ Fechas obligatorias');return;}
+  if(from>to){toast('⚠️ Fecha inicio debe ser anterior al fin');return;}
+  if(!ranges[id])ranges[id]=[];
+  ranges[id].push({id:Date.now(),from,to,note:document.getElementById('rf-note').value,socios:null});
+  renderRangeBody();
+  renderCalendar();
+  toast('📅 Período agregado');
+}
+
+function deleteRange(sid,rid){
+  ranges[sid]=(ranges[sid]||[]).filter(r=>r.id!==rid);
+  renderRangeBody();
+  renderCalendar();
+  toast('🗑 Período eliminado');
+}
+
+// ══════════════════════════════════════════════════════
+// SOCIOS MODAL
+// ══════════════════════════════════════════════════════
+function openSociosModal(sid,rid){
+  _socioSid=sid;_socioRid=rid;
+  const s=spaces.find(x=>x.id===sid);
+  const r=(ranges[sid]||[]).find(x=>x.id===rid);
+  if(!r)return;
+  document.getElementById('socTitle').textContent='Socios — '+s.n;
+  document.getElementById('socBody').innerHTML=`
+    <div class="mrow">
+      <div class="mlbl">Período</div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--acc)">${fmtDate(r.from)} → ${fmtDate(r.to)}</div>
+    </div>
+    <div class="mrow">
+      <div class="mlbl">Socios captados en este período</div>
+      <input type="number" min="0" class="minput" id="soc-val" placeholder="0" value="${r.socios!=null?r.socios:''}">
+      <div style="font-size:10px;color:var(--txt3);margin-top:4px;font-family:'IBM Plex Mono',monospace">Este valor se muestra en el calendario y en el resumen del espacio.</div>
+    </div>
+    ${r.note?`<div class="mrow"><div class="mlbl">Nota del período</div><div style="font-size:12px;color:var(--txt2)">${r.note}</div></div>`:''}
+  `;
+  showModal('sociosModal');
+}
+
+function saveSocios(){
+  const val=document.getElementById('soc-val').value;
+  const r=(ranges[_socioSid]||[]).find(x=>x.id===_socioRid);
+  if(r)r.socios=val===''?null:parseInt(val);
+  closeModal('sociosModal');
+  if(document.getElementById('rangeModal').style.display!=='none')renderRangeBody();
+  renderCalendar();
+  toast('✅ Socios guardados');
+}
+
+// ══════════════════════════════════════════════════════
+// CALENDAR
+// ══════════════════════════════════════════════════════
+function switchView(v){
+  currentView=v;
+  document.getElementById('tab-map').classList.toggle('active',v==='map');
+  document.getElementById('tab-cal').classList.toggle('active',v==='cal');
+  document.getElementById('mapWrap').style.display=v==='map'?'flex':'none';
+  const cv=document.getElementById('calView');
+  cv.style.display=v==='cal'?'flex':'none';
+  if(v==='cal')renderCalendar();
+}
+
+const MONTHS=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const DAYS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+
+function calPrev(){calMonth--;if(calMonth<0){calMonth=11;calYear--;}renderCalendar();}
+function calNext(){calMonth++;if(calMonth>11){calMonth=0;calYear++;}renderCalendar();}
+
+function renderCalendar(){
+  document.getElementById('calMonthLabel').textContent=MONTHS[calMonth]+' '+calYear;
+  const firstDay=new Date(calYear,calMonth,1).getDay();
+  const daysInMonth=new Date(calYear,calMonth+1,0).getDate();
+  const today=new Date();
+
+  // collect all events for this month
+  const events={}; // day -> [{spaceId, name, socios, color, rid}]
+  spaces.forEach(s=>{
+    const sr=ranges[s.id]||[];
+    const col=PALETTE[s.id%PALETTE.length];
+    sr.forEach(r=>{
+      const fd=new Date(r.from+'T00:00:00');
+      const td=new Date(r.to+'T00:00:00');
+      for(let d=new Date(fd);d<=td;d.setDate(d.getDate()+1)){
+        if(d.getFullYear()===calYear&&d.getMonth()===calMonth){
+          const day=d.getDate();
+          if(!events[day])events[day]=[];
+          events[day].push({sid:s.id,name:s.n,socios:r.socios,color:col,rid:r.id});
+        }
+      }
+    });
+  });
+
+  // build grid
+  let html=`<div class="cal-week-row">${DAYS.map(d=>`<div class="cal-day-hdr">${d}</div>`).join('')}</div>`;
+  let cells=[];
+  for(let i=0;i<firstDay;i++)cells.push({day:null});
+  for(let d=1;d<=daysInMonth;d++)cells.push({day:d});
+  while(cells.length%7!==0)cells.push({day:null});
+
+  for(let w=0;w<cells.length/7;w++){
+    html+='<div class="cal-week-row">';
+    for(let d=0;d<7;d++){
+      const c=cells[w*7+d];
+      const isToday=c.day&&today.getFullYear()===calYear&&today.getMonth()===calMonth&&today.getDate()===c.day;
+      const ev=c.day?(events[c.day]||[]):[];
+      const evHtml=ev.slice(0,3).map(e=>`<div class="cal-event" style="background:${e.color}22;color:${e.color};border-left:2px solid ${e.color}" onclick="openSpaceModal(${e.sid})" title="${e.name}${e.socios!=null?' — '+e.socios+' socios':''}">${shortName(e.name)}${e.socios!=null?' ('+e.socios+')':''}</div>`).join('');
+      const more=ev.length>3?`<div style="font-size:9px;color:var(--txt3);font-family:'IBM Plex Mono',monospace">+${ev.length-3} más</div>`:'';
+      html+=`<div class="cal-day ${isToday?'today':''} ${!c.day?'other-month':''}">
+        ${c.day?`<div class="cal-day-num">${c.day}</div>`:''}
+        ${evHtml}${more}
+      </div>`;
+    }
+    html+='</div>';
+  }
+  document.getElementById('calBody').innerHTML=html;
+}
+
+function shortName(n){
+  if(n.length<=16)return n;
+  const words=n.split(' ');
+  if(words.length>=2)return words[0]+' '+words[1].substring(0,3)+'…';
+  return n.substring(0,14)+'…';
+}
+
+// ══════════════════════════════════════════════════════
+// MODAL HELPERS
+// ══════════════════════════════════════════════════════
+let _openModal=null;
+function showModal(id){
+  // hide all
+  ['spaceModal','editModal','rangeModal','sociosModal'].forEach(m=>{
+    document.getElementById(m).style.display='none';
+  });
+  document.getElementById(id).style.display='block';
+  document.getElementById('backdrop').classList.add('show');
+  _openModal=id;
+}
+function closeModal(id){
+  document.getElementById(id).style.display='none';
+  document.getElementById('backdrop').classList.remove('show');
+  _openModal=null;
+  // clean duplicate badge in spaceModal
+  const smHead=document.querySelector('#spaceModal .mhead');
+  if(smHead){const extra=smHead.querySelector('div:not(.mtitle):not(.mclose)');if(extra)extra.remove();}
+}
+function handleBackdropClick(e){
+  if(e.target.id==='backdrop')closeModal(_openModal||'');
+}
+
+// ══════════════════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════════════════
+function fmtDate(d){
+  if(!d)return '—';
+  const [y,m,day]=d.split('-');
+  return `${day}/${m}/${y}`;
+}
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+function exportCSV(){
+  const rows=[['ID','Nombre','Tipo','Estado','Zona','Dirección','Prioridad','Flujo','Contacto','Períodos','Total socios']];
+  spaces.forEach(s=>{
+    const sr=ranges[s.id]||[];
+    const totalS=sr.reduce((a,r)=>a+(r.socios||0),0);
+    rows.push([s.id,s.n,s.tipo,ST[s.st]?.l||s.st,s.zona,s.dir,s.prio,s.flujo,s.tel,sr.length,totalS]);
+  });
+  const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download='Espacios_UNICEF_Antofagasta.csv';a.click();
+}
+
+// ══════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════
+initMarkers();
+renderSidebar();
+switchView('map');
+</script>
+</body>
+</html>
